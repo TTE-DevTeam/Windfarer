@@ -2,6 +2,7 @@ package net.countercraft.movecraft.sign;
 
 import net.countercraft.movecraft.Movecraft;
 import net.countercraft.movecraft.MovecraftLocation;
+import net.countercraft.movecraft.async.MovementCompletion;
 import net.countercraft.movecraft.craft.Craft;
 import net.countercraft.movecraft.craft.CraftManager;
 import net.countercraft.movecraft.craft.SubCraft;
@@ -12,6 +13,7 @@ import net.countercraft.movecraft.craft.type.TypeSafeCraftType;
 import net.countercraft.movecraft.events.CraftPilotEvent;
 import net.countercraft.movecraft.listener.InteractListener;
 import net.countercraft.movecraft.localisation.I18nSupport;
+import net.countercraft.movecraft.processing.effects.Effect;
 import net.countercraft.movecraft.processing.functions.Result;
 import net.countercraft.movecraft.util.Pair;
 import net.countercraft.movecraft.util.hitboxes.HitBox;
@@ -23,6 +25,7 @@ import org.bukkit.event.block.Action;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
 import org.bukkit.util.Vector;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Function;
@@ -105,8 +108,9 @@ public class SubcraftMoveSign extends AbstractSubcraftSign {
     }
 
     @Override
-    protected void runDetectTask(Action action, TypeSafeCraftType subcraftType, Craft craft, World world, Entity player, MovecraftLocation startPoint) {
+    protected void runDetectTask(Action action, TypeSafeCraftType subcraftType, Craft craft, World world, Entity player, MovecraftLocation startPoint, @NotNull SubcraftSignOperation operation) {
         if (this.signWrapperCur == null) {
+            operation.finish();
             return;
         }
         Vector movement = this.getMovementVector(this.signWrapperCur, subcraftType);
@@ -114,6 +118,9 @@ public class SubcraftMoveSign extends AbstractSubcraftSign {
             movement.multiply(-1);
         }
 
+        if (movement.length() == 0) {
+            operation.finish();
+        }
         if (movement.length() != 0) {
             final int deltaX = Math.toIntExact(Math.round(movement.getX()));
             final int deltaY = Math.toIntExact(Math.round(movement.getY()));
@@ -132,9 +139,12 @@ public class SubcraftMoveSign extends AbstractSubcraftSign {
                     Bukkit.getServer().getPluginManager().callEvent(new CraftPilotEvent(subcraft, CraftPilotEvent.Reason.SUB_CRAFT));
                     boolean movementAllowed = true;
                     if (subcraft instanceof SubCraft && ((SubCraft) subcraft).getParent() != null) {
+                        if (!SubcraftParentLock.acquire((SubCraft) subcraft, player, operation.getParentLock())) {
+                            operation.finish();
+                            return;
+                        }
+                        ((SubCraft) subcraft).cutOutOfParent();
                         Craft parent = ((SubCraft) subcraft).getParent();
-                        HitBox newHitbox = parent.getHitBox().difference(subcraft.getHitBox());
-                        parent.setHitBox(newHitbox);
 
                         // Validate if this would move out of the parentcraft
 
@@ -152,25 +162,17 @@ public class SubcraftMoveSign extends AbstractSubcraftSign {
                         }
                     }
 
+                    // The subcraft is released as the consequence of its movement, however that ends
+                    SubcraftParentLock.releaseAfterMovement(subcraft, operation);
                     if (movementAllowed || !subcraftType.get(PropertyKeys.RESTRICT_TO_MOVEBOX)) {
                         subcraft.translate(world, deltaX, deltaY, deltaZ);
                     } else {
                         player.sendMessage(I18nSupport.getInternationalisedComponent("Subcraft Move - can't move out of the parentcraft!"));
+                        // No movement => it ends right here
+                        MovementCompletion.movementFinished(subcraft);
                     }
-
-                    (new BukkitRunnable() {
-                        public void run() {
-                            if (subcraft instanceof SubCraft) {
-                                Craft parent = ((SubCraft) subcraft).getParent();
-                                HitBox newHitbox = parent.getHitBox().union(subcraft.getHitBox());
-                                parent.setHitBox(newHitbox);
-                            }
-
-                            CraftManager.getInstance().release(subcraft, net.countercraft.movecraft.events.CraftReleaseEvent.Reason.SUB_CRAFT, false);
-                        }
-                    }).runTaskLater(Movecraft.getInstance(), 3L);
                 };
-            });
+            }, operation::finish); // Nothing was detected => everything is over
         }
 
     }

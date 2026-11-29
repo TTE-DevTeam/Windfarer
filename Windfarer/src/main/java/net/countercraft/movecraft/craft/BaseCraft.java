@@ -1,11 +1,13 @@
 package net.countercraft.movecraft.craft;
 
 import net.countercraft.movecraft.*;
+import net.countercraft.movecraft.async.MovementCompletion;
 import net.countercraft.movecraft.async.rotation.RotationTask;
 import net.countercraft.movecraft.async.translation.TranslationTask;
 import net.countercraft.movecraft.config.Settings;
 import net.countercraft.movecraft.craft.datatag.CraftDataTagContainer;
 import net.countercraft.movecraft.craft.datatag.CraftDataTagKey;
+import net.countercraft.movecraft.craft.state.CraftStateTracker;
 import net.countercraft.movecraft.craft.type.*;
 import net.countercraft.movecraft.craft.type.property.BlockSetProperty;
 import net.countercraft.movecraft.craft.type.property.NamespacedKeyToDoubleProperty;
@@ -39,6 +41,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BiConsumer;
 import java.util.logging.Level;
 
@@ -51,7 +54,7 @@ public abstract class BaseCraft implements Craft {
     @NotNull
     protected final MutableHitBox collapsedHitBox;
     @NotNull
-    private final AtomicBoolean processing = new AtomicBoolean();
+    private final CraftStateTracker stateTracker = new CraftStateTracker();
     private final long origPilotTime;
     @NotNull
     private final Map<Location, BlockData> phaseBlocks = new HashMap<>();
@@ -111,16 +114,28 @@ public abstract class BaseCraft implements Craft {
     }
 
 
+    @NotNull
+    @Override
+    public CraftStateTracker getStateTracker() {
+        return this.stateTracker;
+    }
+
+    @Override
+    @Deprecated(forRemoval = true)
     public boolean isNotProcessing() {
-        return !processing.get();
+        return this.stateTracker.isIdle();
     }
 
+    @Override
+    @Deprecated(forRemoval = true)
     public void setProcessing(boolean processing) {
-        this.processing.set(processing);
+        this.stateTracker.setLegacyProcessing(processing);
     }
 
+    @Override
+    @Deprecated(forRemoval = true)
     public boolean setProcessingActiveIfAvailable() {
-        return processing.compareAndSet(false, true);
+        return this.stateTracker.tryAcquireLegacyProcessing();
     }
 
     @NotNull
@@ -215,13 +230,17 @@ public abstract class BaseCraft implements Craft {
             if (!getCraftProperties().get(PropertyKeys.ALLOW_VERTICAL_MOVEMENT))
                 dy = 0;
         }
-        if (dx == 0 && dy == 0 && dz == 0 && world.equals(w))
+        if (dx == 0 && dy == 0 && dz == 0 && world.equals(w)) {
+            MovementCompletion.movementFinished(this);
             return;
+        }
 
         if (!getCraftProperties().get(PropertyKeys.ALLOW_VERTICAL_TAKEOFF_AND_LANDING)
                 && dy != 0 && dx == 0 && dz == 0
-                && !(this instanceof SinkingCraft))
+                && !(this instanceof SinkingCraft)) {
+            MovementCompletion.movementFinished(this);
             return;
+        }
 
         final boolean relativeToCurrentWorld = world.equals(w);
         final World targetWorld = world;

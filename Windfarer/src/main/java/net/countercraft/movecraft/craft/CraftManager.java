@@ -75,6 +75,13 @@ public class CraftManager implements Iterable<Craft>{
         instance.postTypeLoad();
     }
 
+    /**
+     * @return true if the craft was detected, but was neither added nor released yet
+     */
+    public boolean isInPostDetection(Craft craft) {
+        return craftsInPostDetection.contains(craft);
+    }
+
     public void addCraftInPostDetection(Craft craft) {
         craftsInPostDetection.add(craft);
     }
@@ -259,13 +266,25 @@ public class CraftManager implements Iterable<Craft>{
                        @NotNull World world, @Nullable Entity pilot,
                        @NotNull Audience audience,
                        @NotNull Function<Craft, Effect> postDetection) {
+        this.detectSubcraft(startPoint, type, supplier, world, pilot, audience, postDetection, null);
+    }
+
+    /**
+     * @param onFailure run if the detection fails, no matter why (never if it succeeds). Runs on the thread of the detection.
+     */
+    public void detectSubcraft(@NotNull MovecraftLocation startPoint,
+                       @NotNull TypeSafeCraftType type, @NotNull CraftSupplier supplier,
+                       @NotNull World world, @Nullable Entity pilot,
+                       @NotNull Audience audience,
+                       @NotNull Function<Craft, Effect> postDetection,
+                       @Nullable Runnable onFailure) {
         WorldManager.INSTANCE.submit(new DetectionTask(
                 startPoint, CachedMovecraftWorld.of(world),
                 type, supplier,
                 world, pilot,
                 audience,
                 postDetection
-        ), WorldManagerWorkers.HIGH_PRIORITY);
+        ).withFailureCallback(onFailure), WorldManagerWorkers.HIGH_PRIORITY);
     }
 
     public void detect(@NotNull MovecraftLocation startPoint,
@@ -331,6 +350,10 @@ public class CraftManager implements Iterable<Craft>{
     }
 
     public void removeCraft(final Craft craft) {
+        if (craft instanceof SubCraft subCraft) {
+            // Whatever way a subcraft ends: its blocks go back to its parent, which is unlocked then
+            subCraft.returnToParent();
+        }
         crafts.remove(craft);
         craftsInPostDetection.remove(craft);
         CraftCache.removeCraft(craft);

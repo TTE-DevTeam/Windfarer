@@ -9,6 +9,7 @@ import net.countercraft.movecraft.craft.type.TypeSafeCraftType;
 import net.countercraft.movecraft.events.CraftPilotEvent;
 import net.countercraft.movecraft.events.CraftReleaseEvent;
 import net.countercraft.movecraft.localisation.I18nSupport;
+import net.countercraft.movecraft.processing.effects.Effect;
 import net.countercraft.movecraft.processing.functions.Result;
 import net.countercraft.movecraft.util.Pair;
 import net.kyori.adventure.text.Component;
@@ -18,6 +19,7 @@ import org.bukkit.entity.Entity;
 import org.bukkit.event.block.Action;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitRunnable;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.function.Function;
@@ -30,15 +32,14 @@ public class SubcraftRotateSign extends AbstractSubcraftSign {
     }
 
     @Override
-    protected void runDetectTask(Action clickType, TypeSafeCraftType subcraftType, Craft parentcraft, World world, Entity interactor, MovecraftLocation startPoint) {
+    protected void runDetectTask(Action clickType, TypeSafeCraftType subcraftType, Craft parentcraft, World world, Entity interactor, MovecraftLocation startPoint, @NotNull SubcraftSignOperation operation) {
         final MovecraftRotation rotation = MovecraftRotation.fromAction(clickType);
         if (rotation == MovecraftRotation.NONE) {
+            operation.finish();
             return;
         }
 
         // TODO: Migrate to use controller
-        // TODO: Introduce action queue for crafts to avoid beavering and to overall achieve a cleaner process
-        // TODO: Start over asynchronous task that locks the parent craft in place!
         CraftManager.getInstance().detectSubcraft(
                 startPoint,
                 subcraftType, (type, w, p, parents) -> {
@@ -55,25 +56,19 @@ public class SubcraftRotateSign extends AbstractSubcraftSign {
                 subcraft -> () -> {
                     Bukkit.getServer().getPluginManager().callEvent(new CraftPilotEvent(subcraft, CraftPilotEvent.Reason.SUB_CRAFT));
                     if (subcraft instanceof SubCraft) { // Subtract craft from the parent
-                        Craft parent = ((SubCraft) subcraft).getParent();
-                        var newHitbox = parent.getHitBox().difference(subcraft.getHitBox());;
-                        parent.setHitBox(newHitbox);
+                        if (!SubcraftParentLock.acquire((SubCraft) subcraft, interactor, operation.getParentLock())) {
+                            operation.finish();
+                            return;
+                        }
+                        ((SubCraft) subcraft).cutOutOfParent();
                     }
 
+                    // The subcraft is released as the consequence of its rotation, however that ends
+                    SubcraftParentLock.releaseAfterMovement(subcraft, operation);
                     subcraft.rotate(rotation, startPoint, true);
-
-                    new BukkitRunnable() {
-                        @Override
-                        public void run() {
-                            if (subcraft instanceof SubCraft) {
-                                Craft parent = ((SubCraft) subcraft).getParent();
-                                var newHitbox = parent.getHitBox().union(subcraft.getHitBox());
-                                parent.setHitBox(newHitbox);
-                            }
-                            CraftManager.getInstance().release(subcraft, CraftReleaseEvent.Reason.SUB_CRAFT, false);
-                        }
-                    }.runTaskLater(Movecraft.getInstance(), 3);
-                }
+                },
+                // Nothing was detected => everything is over
+                operation::finish
         );
     }
 
