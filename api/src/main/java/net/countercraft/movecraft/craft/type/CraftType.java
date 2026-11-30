@@ -102,6 +102,7 @@ final public class CraftType {
         // Private key used to calculate SINK_RATE_TICKS
     public static final NamespacedKey SINK_RATE_TICKS = PropertyKeys.SINK_RATE_TICKS.key();
     public static final NamespacedKey KEEP_MOVING_ON_SINK = PropertyKeys.KEEP_MOVING_ON_SINK.key();
+    public static final NamespacedKey GENTLE_SINKING = PropertyKeys.GENTLE_SINKING.key();
     public static final NamespacedKey SMOKE_ON_SINK = PropertyKeys.SMOKE_ON_SINK.key();
     public static final NamespacedKey EXPLODE_ON_CRASH = PropertyKeys.EXPLODE_ON_CRASH.key();
     public static final NamespacedKey INCENDIARY_ON_CRASH = PropertyKeys.INCENDIARY_ON_CRASH.key();

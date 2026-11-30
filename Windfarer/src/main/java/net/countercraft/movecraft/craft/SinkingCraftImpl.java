@@ -4,6 +4,7 @@ import net.countercraft.movecraft.MovecraftLocation;
 import net.countercraft.movecraft.MovecraftRotation;
 import net.countercraft.movecraft.async.rotation.RotationTask;
 import net.countercraft.movecraft.async.rotation.SinkingRotationTask;
+import net.countercraft.movecraft.async.translation.PrettySinkingTranslationTask;
 import net.countercraft.movecraft.async.translation.SinkingTranslationTask;
 import net.countercraft.movecraft.craft.type.PropertyKeys;
 import net.countercraft.movecraft.async.translation.TranslationTask;
@@ -32,6 +33,9 @@ public class SinkingCraftImpl extends BaseCraft implements SinkingCraft, Contact
     @Override
     @Deprecated(forRemoval = true)
     public @NotNull TranslationTask createTranslationTask(@NotNull World world, int dx, int dy, int dz, boolean followCraftWorld) {
+        if (getCraftProperties().get(PropertyKeys.USE_ALTERNATIVE_SINKING_PROCESS)) {
+            return new PrettySinkingTranslationTask(this, world, dx, dy, dz, followCraftWorld);
+        }
         return new SinkingTranslationTask(this, world, dx, dy, dz, followCraftWorld);
     }
 

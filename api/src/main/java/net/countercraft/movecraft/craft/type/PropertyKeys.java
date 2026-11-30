@@ -243,6 +243,12 @@ public class PropertyKeys {
     // TODO: Move to sinkhandler
     public static final PropertyKey<Boolean> KEEP_MOVING_ON_SINK =
             register(PropertyKeyTypes.boolPropertyKey(key("sinking/keep_moving"), t -> false).immutable());
+    /**
+     * If enabled, a sinking craft stops sinking (and is released) as soon as any part of it collides with
+     * anything that is not part of another craft. This disables "pancaking".
+     */
+    public static final PropertyKey<Boolean> GENTLE_SINKING =
+            register(PropertyKeyTypes.boolPropertyKey(key("sinking/gentle"), t -> false).immutable());
     // TODO: Change to per world
     // TODO: Incorporate into sinkhandler
     public static final PropertyKey<Boolean> SINK_WHEN_OUT_OF_FUEL =
