@@ -43,7 +43,7 @@ public class ScuttleCommand extends AbstractCraftCommand {
     protected int processCommand(CommandContext<CommandSourceStack> context, Set<Craft> crafts) {
         int scuttled = 0;
         for (Craft craft : crafts) {
-            final String permissionNode = craft.getCraftProperties().get(PropertyKeys.PERMISSION_NODE_MOVE);
+            final String permissionNode = craft.getCraftProperties().get(PropertyKeys.PERMISSION_NODE_SCUTTLE);
             if (!permissionNode.isBlank() && !context.getSource().getSender().hasPermission(permissionNode)) {
                 context.getSource().getSender().sendMessage(ChatUtils.errorPrefix().append(I18nSupport.getInternationalisedComponent("Insufficient Permissions")));
             } else {
