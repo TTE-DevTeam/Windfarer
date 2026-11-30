@@ -27,11 +27,18 @@ public abstract class FuelAwareAsyncTask extends AsyncTask {
         super(c);
     }
 
+    /**
+     * @return false if this kind of task never needs fuel, regardless of the craft type's fuel settings
+     */
+    protected boolean requiresFuel() {
+        return true;
+    }
+
     // DONE: Move into it's own async task
     // DONE: Check against craft datatag
     protected boolean checkFuel() {
         final Craft craft = this.getCraft();
-        if (!FuelUtil.doesBurnFuel(craft)) {
+        if (!requiresFuel() || !FuelUtil.doesBurnFuel(craft)) {
             return true;
         }
         // Workaround for stick movement being treated as passive
