@@ -248,8 +248,7 @@ public abstract class BaseCraft implements Craft {
         final int targetDy = dy;
         final int targetDz = dz;
         Movecraft.getInstance().getAsyncManager().submitTask(
-                () -> new TranslationTask(
-                        this,
+                () -> createTranslationTask(
                         relativeToCurrentWorld ? getWorld() : targetWorld,
                         targetDx,
                         targetDy,
@@ -258,6 +257,20 @@ public abstract class BaseCraft implements Craft {
                 ),
                 this
         );
+    }
+
+    @Override
+    @Deprecated(forRemoval = true)
+    @NotNull
+    public TranslationTask createTranslationTask(@NotNull World world, int dx, int dy, int dz, boolean followCraftWorld) {
+        return new TranslationTask(this, world, dx, dy, dz, followCraftWorld);
+    }
+
+    @Override
+    @Deprecated(forRemoval = true)
+    @NotNull
+    public RotationTask createRotationTask(@NotNull MovecraftRotation rotation, @NotNull MovecraftLocation originPoint, boolean isSubCraft, BiConsumer<Craft, MovecraftRotation> rotationProcessor) {
+        return new RotationTask(this, originPoint, rotation, getWorld(), isSubCraft, rotationProcessor);
     }
 
     // TODO: replace with RotationController!
@@ -270,7 +283,7 @@ public abstract class BaseCraft implements Craft {
         setLastRotateTime(System.nanoTime());
         final MovecraftLocation originOffset = originPoint.subtract(getCraftOrigin());
         Movecraft.getInstance().getAsyncManager().submitTask(
-                () -> new RotationTask(this, getCraftOrigin().add(originOffset), rotation, getWorld(), rotationProcessor),
+                () -> createRotationTask(rotation, getCraftOrigin().add(originOffset), false, rotationProcessor),
                 this
         );
         return true;
@@ -280,7 +293,7 @@ public abstract class BaseCraft implements Craft {
     public boolean rotate(MovecraftRotation rotation, MovecraftLocation originPoint, boolean isSubCraft, BiConsumer<Craft, MovecraftRotation> rotationProcessor) {
         final MovecraftLocation originOffset = originPoint.subtract(getCraftOrigin());
         Movecraft.getInstance().getAsyncManager().submitTask(
-                () -> new RotationTask(this, getCraftOrigin().add(originOffset), rotation, getWorld(), isSubCraft, rotationProcessor),
+                () -> createRotationTask(rotation, getCraftOrigin().add(originOffset), isSubCraft, rotationProcessor),
                 this
         );
         return true;

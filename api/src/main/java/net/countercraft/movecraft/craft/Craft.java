@@ -22,6 +22,7 @@ import net.countercraft.movecraft.CruiseDirection;
 import net.countercraft.movecraft.MovecraftLocation;
 import net.countercraft.movecraft.MovecraftRotation;
 import net.countercraft.movecraft.TrackedLocation;
+import net.countercraft.movecraft.async.AbstractAsyncTask;
 import net.countercraft.movecraft.craft.datatag.CraftDataTagKey;
 import net.countercraft.movecraft.craft.datatag.CraftDataTagRegistry;
 import net.countercraft.movecraft.craft.type.CraftProperties;
@@ -240,6 +241,28 @@ public interface Craft {
         return rotate(rotation, originPoint, isSubCraft, null);
     }
     boolean rotate(MovecraftRotation rotation, MovecraftLocation originPoint, boolean isSubCraft, BiConsumer<Craft, MovecraftRotation> rotationProcessor);
+
+    /**
+     * Creates the task that performs a translation of this craft. Crafts with special translation
+     * behaviour return a derived task.
+     *
+     * @param followCraftWorld true when this is a relative movement in the craft's
+     *                         current world; false when the destination world is explicit
+     * @deprecated Part of the legacy async API, will be replaced by the modern processing API
+     */
+    @Deprecated(forRemoval = true)
+    @NotNull
+    AbstractAsyncTask createTranslationTask(@NotNull World world, int dx, int dy, int dz, boolean followCraftWorld);
+
+    /**
+     * Creates the task that performs a rotation of this craft. Crafts with special rotation
+     * behaviour return a derived task.
+     *
+     * @deprecated Part of the legacy async API, will be replaced by the modern processing API
+     */
+    @Deprecated(forRemoval = true)
+    @NotNull
+    AbstractAsyncTask createRotationTask(@NotNull MovecraftRotation rotation, @NotNull MovecraftLocation originPoint, boolean isSubCraft, BiConsumer<Craft, MovecraftRotation> rotationProcessor);
 
     /**
      * Gets the cruising state of the craft.
