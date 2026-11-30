@@ -11,7 +11,6 @@ import io.papermc.paper.command.brigadier.argument.resolvers.BlockPositionResolv
 import io.papermc.paper.math.BlockPosition;
 import net.countercraft.movecraft.Movecraft;
 import net.countercraft.movecraft.MovecraftLocation;
-import net.countercraft.movecraft.async.translation.TranslationTask;
 import net.countercraft.movecraft.craft.Craft;
 import org.bukkit.World;
 
@@ -44,7 +43,7 @@ public class TeleportCraftCommand extends AbstractCraftCommand {
             for (Craft craft : crafts) {
                 Movecraft.getInstance().getAsyncManager().submitTask(() -> {
                     final MovecraftLocation delta = pos.subtract(craft.getCraftOrigin());
-                    return new TranslationTask(craft, world, delta.getX(), delta.getY(), delta.getZ());
+                    return craft.createTranslationTask(world, delta.getX(), delta.getY(), delta.getZ(), false);
                 }, craft);
             }
         } catch(CommandSyntaxException cse) {
