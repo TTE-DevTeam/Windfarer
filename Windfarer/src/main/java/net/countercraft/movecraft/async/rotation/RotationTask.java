@@ -43,6 +43,7 @@ import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.entity.*;
 import org.bukkit.util.Vector;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.HashSet;
 import java.util.Set;
@@ -116,7 +117,7 @@ public class RotationTask extends FuelAwareAsyncTask {
         if(oldHitBox.isEmpty())
             return;
 
-        if (getCraft().getDisabled() && !(craft instanceof SinkingCraft)) {
+        if (getCraft().getDisabled() && !canRotateWhileDisabled()) {
             failed = true;
             failMessage = I18nSupport.getInternationalisedString("Translation - Failed Craft Is Disabled");
         }
@@ -271,10 +272,30 @@ public class RotationTask extends FuelAwareAsyncTask {
         }
     }
 
+    /**
+     * @return true if the craft may rotate although it is disabled
+     */
+    protected boolean canRotateWhileDisabled() {
+        return false;
+    }
+
+    /**
+     * @return true if entities on the craft are rotated along with it
+     */
+    protected boolean shouldRotateEntities() {
+        return craft.getCraftProperties().get(PropertyKeys.CAN_MOVE_ENTITIES);
+    }
+
+    /**
+     * @return true if the given entity is not rotated along with the craft
+     */
+    protected boolean isEntityExcluded(@NotNull Entity entity) {
+        return craft.getCraftProperties().get(PropertyKeys.ONLY_MOVE_PLAYERS)
+                && !Settings.alwaysMovedEntities.contains(entity.getType().getKey());
+    }
+
     private void rotateEntitiesOnCraft(Location tOP) {
-        if (!craft.getCraftProperties().get(PropertyKeys.CAN_MOVE_ENTITIES)
-                || (craft instanceof SinkingCraft
-                && craft.getCraftProperties().get(PropertyKeys.ONLY_MOVE_PLAYERS))) {
+        if (!shouldRotateEntities()) {
             return;
         }
 
@@ -290,9 +311,7 @@ public class RotationTask extends FuelAwareAsyncTask {
                 oldHitBox.getYLength() / 2.0 + 2,
                 oldHitBox.getZLength() / 2.0 + 1)) {
 
-            if (craft.getCraftProperties().get(PropertyKeys.ONLY_MOVE_PLAYERS)
-                    && (!Settings.alwaysMovedEntities.contains(entity.getType().getKey())
-                    || craft instanceof SinkingCraft)) {
+            if (isEntityExcluded(entity)) {
                 continue;
             }// Player is onboard this craft
 

@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
@@ -43,21 +44,21 @@ import java.util.logging.Logger;
 
 import static net.countercraft.movecraft.util.MathUtils.withinWorldBorder;
 
-// TODO: Refactor this into it's own task for Sinking
 // TODO: Different fuel usage for harvest blocks
 // TODO: Ability to toggle harvesters on and off
 public class TranslationTask extends FuelAwareAsyncTask {
-    private World world;
+    protected World world;
     private final boolean followCraftWorld;
-    private int dx, dy, dz;
-    private MutableHitBox newHitBox;
-    private HitBox oldHitBox;
+    protected int dx, dy, dz;
+    protected MutableHitBox newHitBox;
+    protected HitBox oldHitBox;
     private MutableHitBox oldFluidList;
     private MutableHitBox newFluidList;
     private boolean failed;
-    private boolean collisionExplosion = false;
+    protected boolean collisionExplosion = false;
     private String failMessage;
-    private Collection<UpdateCommand> updates = new HashSet<>();
+    // Insertion ordered: Updates are applied in the order they were added
+    protected Collection<UpdateCommand> updates = new LinkedHashSet<>();
     private Sound sound = null;
     private float volume = 0.0f;
 
@@ -98,7 +99,10 @@ public class TranslationTask extends FuelAwareAsyncTask {
         if (oldHitBox.isEmpty())
             return;
 
-        if (getCraft().getDisabled() && !(craft instanceof SinkingCraft)) {
+        if (!beforeMovement())
+            return;
+
+        if (getCraft().getDisabled() && !canMoveWhileDisabled()) {
             fail(I18nSupport.getInternationalisedString("Translation - Failed Craft Is Disabled"));
             return;
         }
@@ -147,7 +151,7 @@ public class TranslationTask extends FuelAwareAsyncTask {
             return;
         } else if (dy > 0 && maxY + dy > maxHeightLimit) { //If explosive and too high, set dy to 0
             dy = 0;
-        } else if (minY + dy < minHeightLimit && dy < 0 && !(craft instanceof SinkingCraft)
+        } else if (minY + dy < minHeightLimit && dy < 0 && isMinHeightLimitFatal()
                 && !craft.getCraftProperties().get(PropertyKeys.USE_GRAVITY)) {
             fail(I18nSupport.getInternationalisedString("Translation - Failed Craft hit minimum height limit"));
             return;
@@ -188,12 +192,7 @@ public class TranslationTask extends FuelAwareAsyncTask {
                 return;
             }
 
-            boolean blockObstructed;
-            if (craft instanceof SinkingCraft)
-                blockObstructed = !Tags.FALL_THROUGH_BLOCKS.contains(testBlock.getType());
-            else
-                blockObstructed = !testBlock.getType().isAir()
-                        && !craft.getCraftProperties().get(PropertyKeys.PASSTHROUGH_BLOCKS).contains(testMaterial);
+            boolean blockObstructed = isObstructedBy(testBlock, testMaterial);
 
             final Block blockTmp = oldLocation.toBukkit(craft.getWorld()).getBlock();
             NamespacedKey blockMatTmp = NamespacedIDUtil.getBlockID(blockTmp);
@@ -203,7 +202,7 @@ public class TranslationTask extends FuelAwareAsyncTask {
             ) && blockObstructed;
             // air never obstructs anything (changed 4/18/2017 to prevent drilling machines)
 
-            if (!(craft instanceof SinkingCraft ) && blockObstructed && !harvestBlocks.isEmpty() && harvestBlocks.contains(testMaterial)) {
+            if (isHarvestingAllowed() && blockObstructed && !harvestBlocks.isEmpty() && harvestBlocks.contains(testMaterial)) {
                 NamespacedKey tmpType = NamespacedIDUtil.getBlockID(oldLocation.toBukkit(craft.getWorld()).getBlock());
                 if (harvesterBladeBlocks.size() > 0 && harvesterBladeBlocks.contains(tmpType)) {
                     blockObstructed = false;
@@ -214,8 +213,7 @@ public class TranslationTask extends FuelAwareAsyncTask {
             // TODO: Fire CraftObstructedEvent and listen to the result of that
 
             if (blockObstructed) {
-                if (!(craft instanceof SinkingCraft)
-                        && craft.getCraftProperties().get(PropertyKeys.COLLISION_EXPLOSION) <= 0F) {
+                if (failsOnObstruction()) {
                     fail(String.format(I18nSupport.getInternationalisedString(
                                     "Translation - Failed Craft is obstructed") + " @ %d,%d,%d,%s",
                             newLocation.getX(), newLocation.getY(), newLocation.getZ(), testMaterial));
@@ -256,94 +254,16 @@ public class TranslationTask extends FuelAwareAsyncTask {
             return;
         }
 
-        // do not switch world if sinking
-        if (craft instanceof SinkingCraft) {
-            List<MovecraftLocation> air = new ArrayList<>();
-            for (MovecraftLocation location : oldHitBox) {
-                if (location.toBukkit(craft.getWorld()).getBlock().getType().isAir()) {
-                    air.add(location.translate(dx, dy, dz));
-                }
-            }
-            newHitBox.removeAll(air);
-            // Removes all positions from newHitBox that are also part of collisionBox and oldHitBox
-            for (MovecraftLocation location : collisionBox) {
-                if (craft.getCraftProperties().get(PropertyKeys.EXPLODE_ON_CRASH) > 0F) {
-                    if (System.currentTimeMillis() - craft.getOrigPilotTime() <= 1000) {
-                        continue;
-                    }
-                    Location loc = location.toBukkit(craft.getWorld());
-                    if (!loc.getBlock().getType().isAir() && ThreadLocalRandom.current().nextDouble(1) < .05) {
-                        updates.add(new ExplosionUpdateCommand(loc,
-                                craft.getCraftProperties().get(PropertyKeys.EXPLODE_ON_CRASH),
-                                craft.getCraftProperties().get(PropertyKeys.INCENDIARY_ON_CRASH)));
-                        collisionExplosion = true;
-                    }
-                }
-                MutableHitBox toRemove = new BitmapHitBox();
-                MovecraftLocation next = location.translate(-dx, -dy, -dz);
-                while (oldHitBox.contains(next)) {
-                    toRemove.add(next);
-                    next = next.translate(0, 1, 0);
-                }
-                craft.getCollapsedHitBox().addAll(toRemove);
-                newHitBox.removeAll(toRemove);
-            }
-        } else if ((craft.getCraftProperties().get(PropertyKeys.COLLISION_EXPLOSION) > 0F)
-                && System.currentTimeMillis() - craft.getOrigPilotTime() > craft.getCraftProperties().get(PropertyKeys.EXPLOSION_ARMING_TIME)) {
-            // TODO: Rework! Collect all explosion positions first, ignore the ones within the craft if we are not allowed to explode internally. Then calculate the center if focused is to be used
-            Craft parentCraft = null;
-            if (craft instanceof SubCraft) {
-                parentCraft = ((SubCraft) craft).getParent();
-            }
-            for (MovecraftLocation location : collisionBox) {
-                if (parentCraft != null && parentCraft.getHitBox().contains(location)
-                   && !parentCraft.getCraftProperties().get(PropertyKeys.ALLOW_INTERNAL_EXPLOSION)) {
-                    //Prevents CollisionExplosion crafts from exploding inside the craft.
-                    break;
-                }
-                float explosionForce;
-                if (location.getY() < craft.getWaterLine()) {
-                    explosionForce = craft.getCraftProperties().get(PropertyKeys.UNDERWATER_COLLISION_EXPLOSION);
-                }
-                else {
-                    explosionForce = craft.getCraftProperties().get(PropertyKeys.COLLISION_EXPLOSION);
-                }
-                boolean incendiary = craft.getCraftProperties().get(PropertyKeys.INCENDIARY_ON_CRASH);
-                if (craft.getCraftProperties().get(PropertyKeys.FOCUSED_EXPLOSION)) {
-                    explosionForce *= Math.min(oldHitBox.size(), craft.getCraftProperties().get(PropertyKeys.MAX_SIZE));
-                }
-                Location oldLocation = location.translate(-dx, -dy, -dz).toBukkit(craft.getWorld());
-                Location newLocation = location.toBukkit(world);
-                if (!oldLocation.getBlock().getType().isAir()) {
-                    CraftCollisionExplosionEvent e = new CraftCollisionExplosionEvent(craft,
-                            newLocation, oldLocation, craft.getWorld());
-                    e.getUpdatesToRun().add(new ExplosionUpdateCommand(newLocation, explosionForce, incendiary));
-                    Bukkit.getServer().getPluginManager().callEvent(e);
-                    if (!e.isCancelled()) {
-                        updates.addAll(e.getUpdatesToRun());
-                        collisionExplosion = true;
-                    }
-                }
-                if (craft.getCraftProperties().get(PropertyKeys.FOCUSED_EXPLOSION)) {
-                    // don't handle any further collisions if it is set to focusedexplosion
-                    break;
-                }
-            }
+        processCollisions(collisionBox);
+        if (failed) {
+            // A derived task decided that the craft can't move
+            return;
         }
 
         // Update the reference location for trackedlocations
         craft.setDataTag(Craft.CRAFT_ORIGIN, craft.getCraftOrigin().translate(dx, dy, dz));
 
-        // TODO: What the heck? This seems very specific, review if needed!
-        if (!collisionBox.isEmpty() && craft.getCraftProperties().get(PropertyKeys.CRUISE_ON_PILOT)) {
-            CraftManager.getInstance().release(craft, CraftReleaseEvent.Reason.EMPTY, false);
-            for (MovecraftLocation location : oldHitBox) {
-                BlockData phaseBlock = craft.getPhaseBlocks().getOrDefault(location.toBukkit(craft.getWorld()),
-                        Material.AIR.createBlockData());
-                updates.add(new BlockCreateCommand(craft.getWorld(), location, phaseBlock));
-            }
-            newHitBox = new SynchronizedBitmapHitBox();
-        }
+        onCollisionsProcessed(collisionBox);
 
         if (!collisionBox.isEmpty()) {
             Bukkit.getServer().getPluginManager().callEvent(new CraftCollisionEvent(craft, collisionBox, world));
@@ -357,16 +277,156 @@ public class TranslationTask extends FuelAwareAsyncTask {
         captureYield(harvestedBlocks);
     }
 
+    // region Overridable behaviour
+    // Craft specific behaviour is provided by subclasses, which are created by the craft itself.
+
+    /**
+     * Called at the beginning of the calculation, after the snapshots of the craft were refreshed and it is
+     * known that the craft is not empty. May modify {@link #oldHitBox} and add {@link #updates}.
+     *
+     * @return false to end the task without moving the craft. In that case {@link #newHitBox} and the fluid list
+     * are applied as they are, see {@link #stayInPlace()}
+     */
+    protected boolean beforeMovement() {
+        return true;
+    }
+
+    /**
+     * Makes the result of this task the current shape of the craft (as of {@link #oldHitBox}), without moving it.
+     * To be used together with returning false from {@link #beforeMovement()}.
+     */
+    protected final void stayInPlace() {
+        newHitBox = new SynchronizedBitmapHitBox(oldHitBox);
+        newFluidList = new SynchronizedBitmapHitBox(oldFluidList);
+    }
+
+    /**
+     * @return true if the craft may move although it is disabled
+     */
+    protected boolean canMoveWhileDisabled() {
+        return false;
+    }
+
+    /**
+     * @return true if hitting the minimum height limit while descending fails the movement (unless gravity is used)
+     */
+    protected boolean isMinHeightLimitFatal() {
+        return true;
+    }
+
+    /**
+     * @return true if gravity is applied to the craft (also requires the craft type to use gravity)
+     */
+    protected boolean isGravityEnabled() {
+        return craft.getCraftProperties().get(PropertyKeys.USE_GRAVITY);
+    }
+
+    /**
+     * @return true if the craft may harvest blocks
+     */
+    protected boolean isHarvestingAllowed() {
+        return true;
+    }
+
+    /**
+     * @param block the block at the destination
+     * @param blockId the id of that block
+     * @return true if the given block obstructs the craft
+     */
+    protected boolean isObstructedBy(@NotNull Block block, @NotNull NamespacedKey blockId) {
+        return !block.getType().isAir()
+                && !craft.getCraftProperties().get(PropertyKeys.PASSTHROUGH_BLOCKS).contains(blockId);
+    }
+
+    /**
+     * @return true if an obstruction fails the movement, false if the obstructing blocks are collected as collisions
+     */
+    protected boolean failsOnObstruction() {
+        return craft.getCraftProperties().get(PropertyKeys.COLLISION_EXPLOSION) <= 0F;
+    }
+
+    /**
+     * Handles the blocks the craft collided with. Default: collision explosions.
+     *
+     * @param collisionBox the destination locations that obstructed the craft
+     */
+    protected void processCollisions(@NotNull MutableHitBox collisionBox) {
+        if (!((craft.getCraftProperties().get(PropertyKeys.COLLISION_EXPLOSION) > 0F)
+                && System.currentTimeMillis() - craft.getOrigPilotTime() > craft.getCraftProperties().get(PropertyKeys.EXPLOSION_ARMING_TIME))) {
+            return;
+        }
+        // TODO: Rework! Collect all explosion positions first, ignore the ones within the craft if we are not allowed to explode internally. Then calculate the center if focused is to be used
+        Craft parentCraft = null;
+        if (craft instanceof SubCraft) {
+            parentCraft = ((SubCraft) craft).getParent();
+        }
+        for (MovecraftLocation location : collisionBox) {
+            if (parentCraft != null && parentCraft.getHitBox().contains(location)
+               && !parentCraft.getCraftProperties().get(PropertyKeys.ALLOW_INTERNAL_EXPLOSION)) {
+                //Prevents CollisionExplosion crafts from exploding inside the craft.
+                break;
+            }
+            float explosionForce;
+            if (location.getY() < craft.getWaterLine()) {
+                explosionForce = craft.getCraftProperties().get(PropertyKeys.UNDERWATER_COLLISION_EXPLOSION);
+            }
+            else {
+                explosionForce = craft.getCraftProperties().get(PropertyKeys.COLLISION_EXPLOSION);
+            }
+            boolean incendiary = craft.getCraftProperties().get(PropertyKeys.INCENDIARY_ON_CRASH);
+            if (craft.getCraftProperties().get(PropertyKeys.FOCUSED_EXPLOSION)) {
+                explosionForce *= Math.min(oldHitBox.size(), craft.getCraftProperties().get(PropertyKeys.MAX_SIZE));
+            }
+            Location oldLocation = location.translate(-dx, -dy, -dz).toBukkit(craft.getWorld());
+            Location newLocation = location.toBukkit(world);
+            if (!oldLocation.getBlock().getType().isAir()) {
+                CraftCollisionExplosionEvent e = new CraftCollisionExplosionEvent(craft,
+                        newLocation, oldLocation, craft.getWorld());
+                e.getUpdatesToRun().add(new ExplosionUpdateCommand(newLocation, explosionForce, incendiary));
+                Bukkit.getServer().getPluginManager().callEvent(e);
+                if (!e.isCancelled()) {
+                    updates.addAll(e.getUpdatesToRun());
+                    collisionExplosion = true;
+                }
+            }
+            if (craft.getCraftProperties().get(PropertyKeys.FOCUSED_EXPLOSION)) {
+                // don't handle any further collisions if it is set to focusedexplosion
+                break;
+            }
+        }
+    }
+
+    /**
+     * Called after the collisions were processed and the craft origin was updated, before the collision event.
+     * Default: nothing.
+     *
+     * @param collisionBox the destination locations that obstructed the craft
+     */
+    protected void onCollisionsProcessed(@NotNull MutableHitBox collisionBox) {
+    }
+
+    /**
+     * @return true if entities on the craft are moved along with it
+     */
+    protected boolean shouldMoveEntities() {
+        return craft.getCraftProperties().get(PropertyKeys.CAN_MOVE_ENTITIES);
+    }
+
+    /**
+     * Called instead of moving entities when {@link #shouldMoveEntities()} is false.
+     * Default: schedules a release of the craft.
+     */
+    protected void onEntityMovementSkipped() {
+        // add releaseTask without playermove to manager
+        CraftManager.getInstance().addReleaseTask(craft);
+    }
+    // endregion
+
     // TODO: Rename, this just moves the entities
     // TODO: Add type whitelist or tag to crafttypes
     private void preventsTorpedoRocketsPilots() {
-        if (!craft.getCraftProperties().get(PropertyKeys.CAN_MOVE_ENTITIES) ||
-                (craft instanceof SinkingCraft
-                && craft.getCraftProperties().get(PropertyKeys.ONLY_MOVE_PLAYERS))) {
-            // add releaseTask without playermove to manager
-            if (!craft.getCraftProperties().get(PropertyKeys.CRUISE_ON_PILOT) && !(craft instanceof SinkingCraft))
-                // not necessary to release cruiseonpilot crafts, because they will already be released
-                CraftManager.getInstance().addReleaseTask(craft);
+        if (!shouldMoveEntities()) {
+            onEntityMovementSkipped();
             return;
         }
 
@@ -455,7 +515,7 @@ public class TranslationTask extends FuelAwareAsyncTask {
                 }
             }
 
-            if ((entity.getType() == EntityType.PLAYER && !(craft instanceof SinkingCraft))) {
+            if (entity.getType() == EntityType.PLAYER) {
                 CraftTeleportEntityEvent e = new CraftTeleportEntityEvent(craft, entity);
                 Bukkit.getServer().getPluginManager().callEvent(e);
                 if (e.isCancelled())
@@ -504,8 +564,7 @@ public class TranslationTask extends FuelAwareAsyncTask {
      */
     private boolean processGravity() {
         //Process gravity (must be same world too)
-        if (!world.equals(craft.getWorld()) || !craft.getCraftProperties().get(PropertyKeys.USE_GRAVITY)
-                || craft instanceof SinkingCraft) {
+        if (!world.equals(craft.getWorld()) || !isGravityEnabled()) {
             return false;
         }
 
@@ -612,11 +671,11 @@ public class TranslationTask extends FuelAwareAsyncTask {
             dy = Math.min(dy, -1);
     }
 
-    private void fail(@NotNull String failMessage) {
+    protected void fail(@NotNull String failMessage) {
         fail(failMessage, true);
     }
 
-    private void fail(@NotNull String message, boolean playSound) {
+    protected void fail(@NotNull String message, boolean playSound) {
         failed = true;
         failMessage = message;
         if (craft.getDisabled()) {
