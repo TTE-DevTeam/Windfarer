@@ -55,5 +55,6 @@ public class WindfarerBootstrapper implements PluginBootstrap {
         IgnoreContactCommand.register(commands);
         new TeleportCraftCommand().register(commands);
         new DeleteCraftCommand().register(commands);
+        CraftTypePermissionsCommand.register(commands);
     }
 }
