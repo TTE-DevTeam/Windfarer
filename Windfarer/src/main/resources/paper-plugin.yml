@@ -84,6 +84,9 @@ permissions:
   movecraft.commands.deletecraft:
     default: op
     description: "Command to release a craft and to delete all of its blocks"
+  movecraft.commands.crafttypepermissions:
+    default: op
+    description: "Command to print out and check the permissions of a craft type"
 #commands:
 #  crafttype:
 #    description: Get information on a specifc craft type
