@@ -30,6 +30,7 @@ import net.countercraft.movecraft.events.CraftSinkEvent;
 import net.countercraft.movecraft.events.CraftStopCruiseEvent;
 import net.countercraft.movecraft.events.CraftTeleportEntityEvent;
 import net.countercraft.movecraft.localisation.I18nSupport;
+import net.countercraft.movecraft.mapUpdater.update.CraftOriginUpdateCommand;
 import net.countercraft.movecraft.mapUpdater.update.CraftRotateCommand;
 import net.countercraft.movecraft.mapUpdater.update.EntityUpdateCommand;
 import net.countercraft.movecraft.mapUpdater.update.UpdateCommand;
@@ -46,6 +47,7 @@ import org.bukkit.util.Vector;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.function.BiConsumer;
 
@@ -60,7 +62,8 @@ public class RotationTask extends FuelAwareAsyncTask {
     private boolean failed = false;
     private String failMessage;
     //private final MovecraftLocation[] blockList;    // used to be final, not sure why. Changed by Mark / Loraxe42
-    private Set<UpdateCommand> updates = new HashSet<>();
+    // Insertion ordered: Updates are applied in the order they were added
+    private Set<UpdateCommand> updates = new LinkedHashSet<>();
     protected BiConsumer<Craft, MovecraftRotation> rotationProcessor = (craft, rotation) -> {
         if (craft.getCruising()) {
             CruiseDirection direction = craft.getCruiseDirection();
@@ -190,19 +193,11 @@ public class RotationTask extends FuelAwareAsyncTask {
             parentCraft.getFluidLocations().addAll(newFluidList);
         }
 
-        // Rotates the craft's tracked locations, and all parent craft's.
+        // Rotates the craft's origin and tracked locations. This is part of the updates, not done right now: The
+        // result of this task is dropped if the craft's states were reset meanwhile, then nothing must have changed.
         MovecraftLocation oldOrigin = craft.getCraftOrigin();
         MovecraftLocation vectorRotated = MathUtils.rotateVec(rotation, oldOrigin.subtract(originPoint));
-        craft.setDataTag(Craft.CRAFT_ORIGIN, originPoint.add(vectorRotated));
-        Craft temp = craft;
-        // recursion through all subcrafts is not necessary as the trackedlocations are transferred to the subcraft
-        //do {
-            for (Set<TrackedLocation> locations : temp.getTrackedLocations().values()) {
-                for (TrackedLocation location : locations) {
-                    location.rotate(rotation);
-                }
-            }
-        //} while (temp instanceof SubCraft && (temp = ((SubCraft) temp).getParent()) != null);
+        updates.add(new CraftOriginUpdateCommand(craft, originPoint.add(vectorRotated), rotation));
 
         updates.add(new CraftRotateCommand(getCraft(),originPoint, rotation));
         //rotate entities in the craft

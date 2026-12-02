@@ -12,6 +12,7 @@ import net.countercraft.movecraft.craft.type.property.BlockSetProperty;
 import net.countercraft.movecraft.events.*;
 import net.countercraft.movecraft.localisation.I18nSupport;
 import net.countercraft.movecraft.mapUpdater.update.*;
+import net.countercraft.movecraft.mapUpdater.update.CraftOriginUpdateCommand;
 import net.countercraft.movecraft.util.MathUtils;
 import net.countercraft.movecraft.util.NamespacedIDUtil;
 import net.countercraft.movecraft.util.Tags;
@@ -260,8 +261,9 @@ public class TranslationTask extends FuelAwareAsyncTask {
             return;
         }
 
-        // Update the reference location for trackedlocations
-        craft.setDataTag(Craft.CRAFT_ORIGIN, craft.getCraftOrigin().translate(dx, dy, dz));
+        // Update the reference location for trackedlocations. This is part of the updates, not done right now: The
+        // result of this task is dropped if the craft's states were reset meanwhile, then nothing must have changed.
+        updates.add(new CraftOriginUpdateCommand(craft, craft.getCraftOrigin().translate(dx, dy, dz), null));
 
         onCollisionsProcessed(collisionBox);
 
@@ -271,6 +273,7 @@ public class TranslationTask extends FuelAwareAsyncTask {
 
         // TODO: Split into multiple updates maybe?
         updates.add(new CraftTranslateCommand(craft, new MovecraftLocation(dx, dy, dz), world));
+        onMovementCalculated();
 
         //prevents torpedo and rocket pilots
         preventsTorpedoRocketsPilots();
@@ -403,6 +406,13 @@ public class TranslationTask extends FuelAwareAsyncTask {
      * @param collisionBox the destination locations that obstructed the craft
      */
     protected void onCollisionsProcessed(@NotNull MutableHitBox collisionBox) {
+    }
+
+    /**
+     * Called once the movement is calculated and the {@link CraftTranslateCommand} was added to the updates. Updates
+     * added here are applied after the craft was moved. Default: nothing.
+     */
+    protected void onMovementCalculated() {
     }
 
     /**
