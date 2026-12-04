@@ -275,6 +275,15 @@ public class DetectionTask implements Supplier<Effect> {
             Movecraft.getInstance().getLogger().info(String.format("Detection task for pilot <%s> FAILED during validation! Illegal size: %d", pilot == null ? "NULL" : pilot.getUniqueId(), illegal.size()));
             return null;
         }
+        // Safeguard, someone somehow managed to detect a craft of size 0...
+        if (legal.isEmpty()) {
+            this.notifyFailure();
+            if (this.alwaysRunAfter != null) {
+                this.alwaysRunAfter.apply(null);
+            }
+            Movecraft.getInstance().getLogger().info(String.format("Detection task for pilot <%s> FAILED during validation! Illegal size: %d", pilot == null ? "NULL" : pilot.getUniqueId(), legal.size()));
+            return null;
+        }
 
         var result = COMPLETION_VALIDATORS.stream().reduce(DetectionPredicate::and).orElse(
                 (a, b, c, d) -> Result.fail()
