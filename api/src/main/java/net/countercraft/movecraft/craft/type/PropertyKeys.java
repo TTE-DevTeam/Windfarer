@@ -414,7 +414,7 @@ public class PropertyKeys {
                                 List<Pair<Integer, Integer>> result = new ArrayList();
                                 if (obj instanceof List<?> list) {
                                     for (Object objTmp : list) {
-                                        Pair<Integer, Integer> pair = converter.apply(obj);
+                                        Pair<Integer, Integer> pair = converter.apply(objTmp);
                                         if (pair != null) {
                                             result.add(pair);
                                         }
