@@ -379,9 +379,13 @@ public class PropertyKeys {
             register(PropertyKeyTypes.boolPropertyKey(
                     key("general/merge_piston_extensions"), t -> false
             ).immutable());
-    public static final PropertyKey<Integer> CRUISE_ON_PILOT_LIFETIME =
+    /**
+     * How far (in blocks, summed up over all movements) a cruise-on-pilot craft (e.g. a torpedo) may travel until it
+     * sinks. Zero or less means unlimited.
+     */
+    public static final PropertyKey<Integer> MAX_TRAVEL_DISTANCE =
             register(PropertyKeyTypes.intPropertyKey(
-                    key("movement/cruise/on_pilot/lifetime"), t -> 15*20
+                    key("movement/cruise/on_pilot/max_travel_distance"), t -> 100
             ).immutable());
     public static final PropertyKey<Integer> EXPLOSION_ARMING_TIME =
             register(PropertyKeyTypes.intPropertyKey(

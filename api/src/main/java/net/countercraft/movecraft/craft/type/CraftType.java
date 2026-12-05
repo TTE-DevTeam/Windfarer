@@ -166,7 +166,7 @@ final public class CraftType {
     public static final NamespacedKey RELEASE_TIMEOUT = PropertyKeys.RELEASE_TIMEOUT.key();
     public static final NamespacedKey MERGE_PISTON_EXTENSIONS = PropertyKeys.MERGE_PISTON_EXTENSIONS.key();
 
-    public static final NamespacedKey CRUISE_ON_PILOT_LIFETIME = PropertyKeys.CRUISE_ON_PILOT_LIFETIME.key();
+    public static final NamespacedKey MAX_TRAVEL_DISTANCE = PropertyKeys.MAX_TRAVEL_DISTANCE.key();
 
     public static final NamespacedKey EXPLOSION_ARMING_TIME = PropertyKeys.EXPLOSION_ARMING_TIME.key();
     public static final NamespacedKey DIRECTIONAL_DEPENDENT_MATERIALS = PropertyKeys.DIRECTIONAL_DEPENDENT_MATERIALS.key();
