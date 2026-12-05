@@ -3,11 +3,13 @@ package net.countercraft.movecraft.async.translation;
 import net.countercraft.movecraft.MovecraftLocation;
 import net.countercraft.movecraft.craft.Craft;
 import net.countercraft.movecraft.craft.CraftManager;
+import net.countercraft.movecraft.craft.CruiseOnPilotCraft;
 import net.countercraft.movecraft.events.CraftReleaseEvent;
 import net.countercraft.movecraft.mapUpdater.update.BlockCreateCommand;
 import net.countercraft.movecraft.craft.type.PropertyKeys;
 import net.countercraft.movecraft.mapUpdater.update.TravelDistanceUpdateCommand;
 import net.countercraft.movecraft.mapUpdater.update.UpdateCommand;
+import net.countercraft.movecraft.util.Pair;
 import net.countercraft.movecraft.util.hitboxes.HitBox;
 import net.countercraft.movecraft.util.hitboxes.MutableHitBox;
 import net.countercraft.movecraft.util.hitboxes.SynchronizedBitmapHitBox;
@@ -17,6 +19,7 @@ import org.bukkit.block.data.BlockData;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.Collection;
+import java.util.List;
 
 /**
  * Translation of a cruise-on-pilot craft (e.g. projectiles): Releases and removes itself on collision.
@@ -29,10 +32,33 @@ public class CruiseOnPilotTranslationTask extends TranslationTask {
 
     @Override
     protected void onCollisionsProcessed(@NotNull MutableHitBox collisionBox) {
+        super.onCollisionsProcessed(collisionBox);
         if (collisionBox.isEmpty()) {
             return;
         }
-        newHitBox = vanish(craft, oldHitBox, updates);
+        if (craft.getCraftProperties().get(PropertyKeys.FOCUSED_EXPLOSION)) {
+            newHitBox = vanish(craft, oldHitBox, updates);
+        }
+    }
+
+    @Override
+    protected boolean isCollisionExplosionReady() {
+        if (!super.isCollisionExplosionReady()) {
+            return false;
+        }
+
+        List<Pair<Integer, Integer>> windows = this.craft.getCraftProperties().get(PropertyKeys.EXPLOSION_ARMING_WINDOWS);
+        if (windows.isEmpty()) {
+            return true;
+        }
+
+        final double travelled = this.craft.getDataTag(CruiseOnPilotCraft.TRAVELLED_DISTANCE);
+        for (Pair<Integer, Integer> window : windows) {
+            if (window.getLeft() <= travelled && window.getRight() >= travelled) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

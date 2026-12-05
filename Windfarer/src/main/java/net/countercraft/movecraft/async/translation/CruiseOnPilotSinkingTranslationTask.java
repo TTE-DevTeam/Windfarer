@@ -22,10 +22,13 @@ public class CruiseOnPilotSinkingTranslationTask extends SinkingTranslationTask 
 
     @Override
     protected void onCollisionsProcessed(@NotNull MutableHitBox collisionBox) {
+        super.onCollisionsProcessed(collisionBox);
         if (collisionBox.isEmpty()) {
             return;
         }
-        newHitBox = CruiseOnPilotTranslationTask.vanish(craft, oldHitBox, updates);
+        if (craft.getCraftProperties().get(PropertyKeys.FOCUSED_EXPLOSION)) {
+            newHitBox = CruiseOnPilotTranslationTask.vanish(craft, oldHitBox, updates);
+        }
     }
 
     @Override
@@ -47,4 +50,5 @@ public class CruiseOnPilotSinkingTranslationTask extends SinkingTranslationTask 
         }
         return false;
     }
+
 }
