@@ -405,8 +405,8 @@ public class PropertyKeys {
                                     }
                                     if (objTmp instanceof String s) {
                                         String[] splitted = s.split("-");
-                                        int a = splitted.length < 2 ? 0 : Integer.parseInt(splitted[0]);
-                                        int b = splitted.length < 2 ? Integer.parseInt(splitted[0]) : Integer.parseInt(splitted[1]);
+                                        int a =  Integer.parseInt(splitted[0]);
+                                        int b = splitted.length < 2 ? Integer.MAX_VALUE : Integer.parseInt(splitted[1]);
                                         return new Pair<>(a, b);
                                     }
                                     return null;
