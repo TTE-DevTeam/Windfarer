@@ -26,9 +26,7 @@ public class CruiseOnPilotSinkingTranslationTask extends SinkingTranslationTask 
         if (collisionBox.isEmpty()) {
             return;
         }
-        if (craft.getCraftProperties().get(PropertyKeys.FOCUSED_EXPLOSION)) {
-            newHitBox = CruiseOnPilotTranslationTask.vanish(craft, oldHitBox, updates);
-        }
+        newHitBox = CruiseOnPilotTranslationTask.vanish(craft, oldHitBox, updates);
     }
 
     @Override
