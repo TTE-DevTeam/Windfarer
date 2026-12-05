@@ -73,6 +73,14 @@ public final class MovementStates {
     }
 
     /**
+     * @return false if the states were released from outside (e.g. the craft's states were reset as it was considered
+     * stuck). The result of such a movement must not be applied anymore.
+     */
+    public boolean isActive() {
+        return !this.released.get() && !this.own.isReleased();
+    }
+
+    /**
      * Switches the moving craft from calculation to execution without a gap.
      *
      * @return false if the craft can not be executed right now (e.g. the shape is being read). Nothing changed then, try again later.

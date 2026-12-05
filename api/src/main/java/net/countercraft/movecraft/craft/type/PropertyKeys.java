@@ -6,6 +6,7 @@ import net.countercraft.movecraft.craft.controller.directControl.DirectControlCo
 import net.countercraft.movecraft.craft.controller.rotation.DefaultRotationController;
 import net.countercraft.movecraft.craft.type.property.BlockSetProperty;
 import net.countercraft.movecraft.craft.type.property.NamespacedKeyToDoubleProperty;
+import net.countercraft.movecraft.util.Pair;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.SoundCategory;
@@ -13,6 +14,7 @@ import org.bukkit.block.BlockType;
 import org.bukkit.inventory.ItemType;
 
 import java.util.*;
+import java.util.function.Function;
 
 public class PropertyKeys {
 
@@ -243,6 +245,12 @@ public class PropertyKeys {
     // TODO: Move to sinkhandler
     public static final PropertyKey<Boolean> KEEP_MOVING_ON_SINK =
             register(PropertyKeyTypes.boolPropertyKey(key("sinking/keep_moving"), t -> false).immutable());
+    /**
+     * If enabled, a sinking craft stops sinking (and is released) as soon as any part of it collides with
+     * anything that is not part of another craft. This disables "pancaking".
+     */
+    public static final PropertyKey<Boolean> GENTLE_SINKING =
+            register(PropertyKeyTypes.boolPropertyKey(key("sinking/gentle"), t -> false).immutable());
     // TODO: Change to per world
     // TODO: Incorporate into sinkhandler
     public static final PropertyKey<Boolean> SINK_WHEN_OUT_OF_FUEL =
@@ -373,14 +381,62 @@ public class PropertyKeys {
             register(PropertyKeyTypes.boolPropertyKey(
                     key("general/merge_piston_extensions"), t -> false
             ).immutable());
-    public static final PropertyKey<Integer> CRUISE_ON_PILOT_LIFETIME =
+    /**
+     * How far (in blocks, summed up over all movements) a cruise-on-pilot craft (e.g. a torpedo) may travel until it
+     * sinks. Zero or less means unlimited.
+     */
+    public static final PropertyKey<Integer> MAX_TRAVEL_DISTANCE =
             register(PropertyKeyTypes.intPropertyKey(
-                    key("movement/cruise/on_pilot/lifetime"), t -> 15*20
+                    key("movement/cruise/on_pilot/max_travel_distance"), t -> 100
             ).immutable());
     public static final PropertyKey<Integer> EXPLOSION_ARMING_TIME =
             register(PropertyKeyTypes.intPropertyKey(
                     key("movement/collision/explosion/arming_time"), t -> 1000
             ).immutable());
+    public static final PropertyKey<List<Pair<Integer, Integer>>> EXPLOSION_ARMING_WINDOWS =
+            register(
+                    new PropertyKey<List<Pair<Integer, Integer>>>(
+                            key("movement/collision/explosion/arming_windows"),
+                            t -> new ArrayList(),
+                            (obj, type) -> {
+                                final Function<Object, Pair<Integer, Integer>> converter = (objTmp) -> {
+                                    if (objTmp instanceof Integer i) {
+                                        return new Pair<>(0, i);
+                                    }
+                                    if (objTmp instanceof String s) {
+                                        String[] splitted = s.split("-");
+                                        int a =  Integer.parseInt(splitted[0]);
+                                        int b = splitted.length < 2 ? Integer.MAX_VALUE : Integer.parseInt(splitted[1]);
+                                        return new Pair<>(a, b);
+                                    }
+                                    return null;
+                                };
+                                List<Pair<Integer, Integer>> result = new ArrayList();
+                                if (obj instanceof List<?> list) {
+                                    for (Object objTmp : list) {
+                                        Pair<Integer, Integer> pair = converter.apply(objTmp);
+                                        if (pair != null) {
+                                            result.add(pair);
+                                        }
+                                    }
+                                } else {
+                                    Pair<Integer, Integer> pair = converter.apply(obj);
+                                    if (pair != null) {
+                                        result.add(pair);
+                                    }
+                                }
+                                return result;
+                            },
+                            (list) -> list,
+                            (list) -> {
+                                List<Pair<Integer, Integer>> result = new ArrayList(list.size());
+                                for (Pair<Integer, Integer> entry : list) {
+                                    result.add(new Pair<>(entry.getLeft(), entry.getRight()));
+                                }
+                                return result;
+                            }
+                    ).immutable()
+            );
     public static final PropertyKey<Boolean> ALLOW_INTERNAL_EXPLOSION =
             register(PropertyKeyTypes.boolPropertyKey(
                     key("movement/collision/explosion/allow_internal"), t -> false

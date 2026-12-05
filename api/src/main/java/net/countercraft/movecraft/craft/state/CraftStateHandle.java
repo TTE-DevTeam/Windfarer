@@ -14,10 +14,16 @@ public final class CraftStateHandle implements AutoCloseable {
     // Both guarded by tracker's lock for writes
     private volatile CraftState state;
     private volatile boolean released;
+    private final long acquiredAt = System.currentTimeMillis();
 
     CraftStateHandle(@NotNull CraftStateTracker tracker, @NotNull CraftState state) {
         this.tracker = tracker;
         this.state = state;
+    }
+
+    /** @return when this handle was granted (epoch millis). Transitions to another state do not change it. */
+    public long getAcquiredAt() {
+        return this.acquiredAt;
     }
 
     public @NotNull CraftState getState() {
@@ -85,6 +91,7 @@ public final class CraftStateHandle implements AutoCloseable {
 
     @Override
     public String toString() {
-        return "CraftStateHandle[" + this.state.name() + (this.released ? ", released" : "") + "]";
+        return "CraftStateHandle[" + this.state.name() + ", " + (System.currentTimeMillis() - this.acquiredAt) + "ms old"
+                + (this.released ? ", released" : "") + "]";
     }
 }

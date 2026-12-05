@@ -87,6 +87,27 @@ public class CraftStateTrackerTest {
     }
 
     @Test
+    public void movementActiveSinceOnlyCountsMovements() {
+        CraftStateTracker tracker = new CraftStateTracker();
+        assertEquals(-1, tracker.getMovementActiveSince());
+
+        CraftStateHandle statusUpdate = acquire(tracker, CraftState.STATUS_UPDATE);
+        assertEquals(-1, tracker.getMovementActiveSince());
+        statusUpdate.release();
+
+        long before = System.currentTimeMillis();
+        CraftStateHandle movement = acquire(tracker, CraftState.MOVEMENT_CALCULATION);
+        long since = tracker.getMovementActiveSince();
+        assertTrue(since >= before && since <= System.currentTimeMillis());
+        // The movement keeps its start when it goes on to the execution
+        assertTrue(movement.tryTransitionTo(CraftState.MOVEMENT_EXECUTION));
+        assertEquals(since, tracker.getMovementActiveSince());
+
+        movement.release();
+        assertEquals(-1, tracker.getMovementActiveSince());
+    }
+
+    @Test
     public void releasingTwiceDoesNotCorruptTheCounters() {
         CraftStateTracker tracker = new CraftStateTracker();
         CraftStateHandle first = acquire(tracker, CraftState.CRAFT_SHAPE_MODIFICATION);

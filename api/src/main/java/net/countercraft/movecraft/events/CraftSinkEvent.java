@@ -25,7 +25,10 @@ public class CraftSinkEvent extends CraftEvent implements Cancellable {
     public enum SIMPLE_SINK_REASONS implements SinkReason {
         SCUTTLE,
         FORCE,
+        /** @deprecated Cruise-on-pilot crafts no longer have a lifetime, see {@link #MAX_TRAVEL_DISTANCE} */
+        @Deprecated
         CRUISE_LIFETIME,
+        MAX_TRAVEL_DISTANCE,
         OWNER_DEATH,
         DISPLACEMENT_LOSS,
         UNKNOWN,

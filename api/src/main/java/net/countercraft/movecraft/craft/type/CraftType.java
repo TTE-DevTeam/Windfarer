@@ -102,6 +102,7 @@ final public class CraftType {
         // Private key used to calculate SINK_RATE_TICKS
     public static final NamespacedKey SINK_RATE_TICKS = PropertyKeys.SINK_RATE_TICKS.key();
     public static final NamespacedKey KEEP_MOVING_ON_SINK = PropertyKeys.KEEP_MOVING_ON_SINK.key();
+    public static final NamespacedKey GENTLE_SINKING = PropertyKeys.GENTLE_SINKING.key();
     public static final NamespacedKey SMOKE_ON_SINK = PropertyKeys.SMOKE_ON_SINK.key();
     public static final NamespacedKey EXPLODE_ON_CRASH = PropertyKeys.EXPLODE_ON_CRASH.key();
     public static final NamespacedKey INCENDIARY_ON_CRASH = PropertyKeys.INCENDIARY_ON_CRASH.key();
@@ -165,9 +166,10 @@ final public class CraftType {
     public static final NamespacedKey RELEASE_TIMEOUT = PropertyKeys.RELEASE_TIMEOUT.key();
     public static final NamespacedKey MERGE_PISTON_EXTENSIONS = PropertyKeys.MERGE_PISTON_EXTENSIONS.key();
 
-    public static final NamespacedKey CRUISE_ON_PILOT_LIFETIME = PropertyKeys.CRUISE_ON_PILOT_LIFETIME.key();
+    public static final NamespacedKey MAX_TRAVEL_DISTANCE = PropertyKeys.MAX_TRAVEL_DISTANCE.key();
 
     public static final NamespacedKey EXPLOSION_ARMING_TIME = PropertyKeys.EXPLOSION_ARMING_TIME.key();
+    public static final NamespacedKey EXPLOSION_ARMING_WINDOWS = PropertyKeys.EXPLOSION_ARMING_WINDOWS.key();
     public static final NamespacedKey DIRECTIONAL_DEPENDENT_MATERIALS = PropertyKeys.DIRECTIONAL_DEPENDENT_MATERIALS.key();
     public static final NamespacedKey ALLOW_INTERNAL_COLLISION_EXPLOSION = PropertyKeys.ALLOW_INTERNAL_EXPLOSION.key();
 
