@@ -38,7 +38,7 @@ public class TypedKey<T> {
         if (getClass() != obj.getClass()) {
             return false;
         }
-        final CraftDataTagKey<?> other = (CraftDataTagKey) obj;
+        final TypedKey<?> other = (TypedKey) obj;
         return this.key.equals(other.key);
     }
 
