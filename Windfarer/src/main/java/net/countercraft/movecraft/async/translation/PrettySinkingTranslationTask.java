@@ -89,7 +89,7 @@ public class PrettySinkingTranslationTask extends SinkingTranslationTask {
 
         Collections.shuffle(blocks, random);
 
-        final MutableHitBox toRemove = new BitmapHitBox();
+        final List<MovecraftLocation> toRemove = new ArrayList<>();
         // Also cause a explosion every now and then
         if (random.nextDouble() <= explosionChance) {
             int explosions = MathUtils.randomBetween(random, minExplosions, maxExplosions);
@@ -123,15 +123,10 @@ public class PrettySinkingTranslationTask extends SinkingTranslationTask {
             for (int i = 0; i < disintegrations && !blocks.isEmpty(); i++) {
                 MovecraftLocation movecraftLocation = blocks.removeFirst();
                 toRemove.add(movecraftLocation);
-                updates.add(new BlockCreateCommand(movecraftLocation, Material.AIR.createBlockData(), craft));
             }
         }
 
-        if (!toRemove.isEmpty()) {
-            final MutableHitBox remaining = new BitmapHitBox(oldHitBox);
-            remaining.removeAll(toRemove);
-            oldHitBox = new SynchronizedBitmapHitBox(remaining);
-        }
+        removeBlocks(toRemove);
 
         int nonNegligibleBlocks = craft.getDataTag(Craft.NON_NEGLIGIBLE_BLOCKS);
         int nonNegligibleSolidBlocks = craft.getDataTag(Craft.NON_NEGLIGIBLE_SOLID_BLOCKS);

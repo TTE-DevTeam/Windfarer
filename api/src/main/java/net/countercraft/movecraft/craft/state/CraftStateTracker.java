@@ -59,6 +59,27 @@ public final class CraftStateTracker {
                 || this.isActive(CraftStateFlag.SUBCRAFT);
     }
 
+    /**
+     * @return since when (epoch millis) the longest running movement of the craft is in progress, or -1 if the craft
+     * is not moving. A movement is in progress from the moment its state was granted until it is released, so
+     * movements waiting for the craft do not count.
+     */
+    public long getMovementActiveSince() {
+        final int movementMask = CraftStateFlag.MOVEMENT_CALCULATION.mask() | CraftStateFlag.MOVEMENT_PROCESSING.mask();
+        long since = -1;
+        synchronized (this.lock) {
+            for (CraftStateHandle handle : this.active) {
+                if ((handle.getState().holdsMask() & movementMask) == 0) {
+                    continue;
+                }
+                if (since < 0 || handle.getAcquiredAt() < since) {
+                    since = handle.getAcquiredAt();
+                }
+            }
+        }
+        return since;
+    }
+
     public boolean isActive(@NotNull CraftStateFlag flag) {
         return this.counts.get(flag.ordinal()) > 0;
     }
@@ -379,6 +400,12 @@ public final class CraftStateTracker {
         for (int i = 0; i < FLAGS.length; i++) {
             builder.append(i == 0 ? "" : ", ").append(FLAGS[i]).append('=').append(this.counts.get(i));
         }
-        return builder.append(']').toString();
+        builder.append("]");
+        synchronized (this.lock) {
+            // Who holds the flags and for how long, and who is waiting for them: needed to find out why a craft is stuck
+            builder.append(" active=").append(this.active).append(" waiting=");
+            builder.append(this.waiters.stream().map(waiter -> waiter.state().name()).toList());
+        }
+        return builder.toString();
     }
 }

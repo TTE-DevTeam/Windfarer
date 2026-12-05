@@ -264,6 +264,11 @@ public class AsyncManager extends BukkitRunnable {
      */
     private ApplyResult processTranslation(@NotNull final TranslationTask task, @NotNull final Craft c, @NotNull final MovementStates states) {
 
+        // The states were reset while the task was running: the craft was moved on by someone else, forget the result
+        if (!states.isActive()) {
+            return ApplyResult.NOTHING_SCHEDULED;
+        }
+
         // Check that the craft hasn't been sneakily unpiloted
 
         if (task.failed() && !task.isCollisionExplosion()) {
@@ -314,6 +319,11 @@ public class AsyncManager extends BukkitRunnable {
      * @return true if translation task succeded to process, otherwise false
      */
     private ApplyResult processRotation(@NotNull final RotationTask task, @NotNull final Craft c, @NotNull final MovementStates states) {
+        // The states were reset while the task was running: the craft was moved on by someone else, forget the result
+        if (!states.isActive()) {
+            return ApplyResult.NOTHING_SCHEDULED;
+        }
+
         // Check that the craft hasn't been sneakily unpiloted
         if (!(c instanceof PilotedCraft) && !task.getIsSubCraft())
             return ApplyResult.NOTHING_SCHEDULED;
@@ -402,12 +412,17 @@ public class AsyncManager extends BukkitRunnable {
             InitiateTranslateEvent initiateTranslateEvent = new InitiateTranslateEvent(craft, cruiseVector.clone().multiply(cruiseVector.length()));
             Bukkit.getServer().getPluginManager().callEvent(initiateTranslateEvent);
             if (initiateTranslateEvent.isCancelled()) {
+                // The cruise tick was used up, even if it did not result in a translation: a listener (or the rotation
+                // controller, which turns the craft instead) took over the movement of this tick
+                craft.setLastCruiseUpdate(System.currentTimeMillis());
                 continue;
             }
             final AbstractRotationController rotationController = craft.getCraftProperties().get(PropertyKeys.ROTATION_CONTROLLER);
             if (rotationController != null) {
                 rotationController.onInitiateTranslation(initiateTranslateEvent);
                 if (initiateTranslateEvent.isCancelled()) {
+                    // Same here, e.g. the steering wheel controller schedules a rotation and cancels the translation
+                    craft.setLastCruiseUpdate(System.currentTimeMillis());
                     continue;
                 }
             }
@@ -476,8 +491,9 @@ public class AsyncManager extends BukkitRunnable {
 
         // now cleanup craft that are bugged and have not moved in the past 60 seconds,
         //  but have no pilot or are still moving
+        // The second value is how long a single movement may be in progress, big crafts need a while to be moved
         for (Craft craft : CraftManager.getInstance()) {
-            if (craft.shouldAutoRelease(60000, 5000)) {
+            if (craft.shouldAutoRelease(60000, 30000)) {
                 CraftManager.getInstance().release(craft, CraftReleaseEvent.Reason.INACTIVE, true);
             }
         }

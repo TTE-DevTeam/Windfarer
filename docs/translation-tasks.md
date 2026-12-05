@@ -17,6 +17,7 @@ task instead of adding special cases to the base task.
 |---|---|---|
 | `BaseCraft` and every subclass that does not override it (`PlayerCraftImpl`, `PilotedCraftImpl`, `SubCraftImpl`, `NullCraft`) | `TranslationTask` | `RotationTask` |
 | `CruiseOnPilotCraft`, `CruiseOnPilotSubCraft` | `CruiseOnPilotTranslationTask` | `RotationTask` |
+| `SinkingCraftImpl` of a type with `CRUISE_ON_PILOT` | `CruiseOnPilotSinkingTranslationTask` | `SinkingRotationTask` |
 | `SinkingCraftImpl`, `USE_ALTERNATIVE_SINKING_PROCESS` off | `SinkingTranslationTask` | `SinkingRotationTask` |
 | `SinkingCraftImpl`, `USE_ALTERNATIVE_SINKING_PROCESS` on ("pretty sinking") | `PrettySinkingTranslationTask` | `SinkingRotationTask` |
 
@@ -52,7 +53,7 @@ shown in **bold**.
 8. Fluids, forbidden hover blocks, `CraftTranslateEvent`.
 9. **`processCollisions(collisionBox)`**: default is the collision explosion. If it failed the task, it ends here.
 10. Update the craft origin, **`onCollisionsProcessed(collisionBox)`**, `CraftCollisionEvent`.
-11. Add the `CraftTranslateCommand`.
+11. Add the `CraftTranslateCommand`, then **`onMovementCalculated()`** (updates added there run after the movement).
 12. Move entities if **`shouldMoveEntities()`**, otherwise **`onEntityMovementSkipped()`** (default: release task).
     Finally collect harvested items.
 
@@ -75,9 +76,12 @@ shown in **bold**.
 ### `SinkingTranslationTask`
 
 * **Bottom layer** (`beforeMovement`): When the craft reaches the bottom of the world, its lowest layer falls out of the
-  world. Blocks become falling blocks with the chance `FALL_OUT_OF_WORLD_BLOCK_CHANCE` (`FallingBlockUpdateCommand`)
-  and are replaced by air. The layer is removed from `oldHitBox`, then the craft moves on. If nothing is left the task
-  stays in place and the sinking process releases the empty craft.
+  world. Blocks become falling blocks with the chance `FALL_OUT_OF_WORLD_BLOCK_CHANCE` (`FallingBlockUpdateCommand`).
+  The layer is removed by a `RemoveBlocksUpdateCommand`, which replaces the blocks by air and adjusts the hitbox of the
+  craft. The craft moves in the same tick: the update runs before the movement, and as the world still contains the
+  blocks while the movement is calculated, the task remembers the removed locations and does not let them obstruct
+  the craft (`isObstructedBy`). The command is told how far the craft moved (`setDisplacement`), because the hitbox
+  already is the one after the movement when it runs. If nothing is left, the sinking process releases the empty craft.
 * **Gentle sinking** (`processCollisions`): With `GENTLE_SINKING` (`sinking/gentle`) the craft stops sinking as soon as
   any part of it collides with something that is not part of another craft ("no pancaking"). The movement is failed
   and the craft is released with `Reason.SUNK` on the main thread. Collisions with other crafts do not count and are
@@ -89,10 +93,10 @@ Extends `SinkingTranslationTask` and decides in `beforeMovement` whether the cra
 
 1. The craft stays afloat for `block count * delay` after it started to sink. Nothing happens meanwhile.
 2. Afterwards, with the configured chances, blocks next to air explode (`ExplosionUpdateCommand`) or disintegrate
-   (`BlockCreateCommand` with air, plus a sound as an `UpdateCommand`).
+   (`RemoveBlocksUpdateCommand`, plus a sound as an `UpdateCommand`).
 3. The craft sinks only once the share of its remaining (non negligible) blocks falls below
    `ALTERNATIVE_SINKING_SINK_MAX_REMAINING_PERCENTAGE`. Until then the task stays in place, applying only the
-   disintegration.
+   disintegration. If the craft sinks in a tick in which blocks were removed, it moves in that same tick.
 4. Then `super.beforeMovement()` takes care of the bottom layer.
 
 ### `CruiseOnPilotTranslationTask`
@@ -100,6 +104,17 @@ Extends `SinkingTranslationTask` and decides in `beforeMovement` whether the cra
 * `onCollisionsProcessed`: if anything was hit, the craft is released (`Reason.EMPTY`), its blocks are replaced by their
   phase blocks and the new hitbox is emptied. The craft vanishes on impact.
 * `onEntityMovementSkipped`: no release task, the craft releases itself.
+* `onMovementCalculated`: adds a `TravelDistanceUpdateCommand`, which sums up the distance the craft travelled
+  (`CruiseOnPilotCraft#TRAVELLED_DISTANCE`) after the movement was applied. Once `MAX_TRAVEL_DISTANCE` is reached the
+  craft stops cruising and sinks. This happens at the end of a movement, never in the middle of one. Zero or less means
+  unlimited.
+
+### `CruiseOnPilotSinkingTranslationTask`
+
+Used by `SinkingCraftImpl` for crafts of a type with `CRUISE_ON_PILOT`, e.g. a torpedo that reached its maximum travel
+distance. It sinks like `SinkingTranslationTask` (pretty sinking is not used), but vanishes on impact like the craft
+did before: otherwise it would crumble and leave floating blocks behind. Crash explosions of the sinking craft
+(`EXPLODE_ON_CRASH`) still happen first.
 
 ## Rotation tasks
 
