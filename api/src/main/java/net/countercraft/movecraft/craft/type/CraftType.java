@@ -169,6 +169,7 @@ final public class CraftType {
     public static final NamespacedKey MAX_TRAVEL_DISTANCE = PropertyKeys.MAX_TRAVEL_DISTANCE.key();
 
     public static final NamespacedKey EXPLOSION_ARMING_TIME = PropertyKeys.EXPLOSION_ARMING_TIME.key();
+    public static final NamespacedKey EXPLOSION_ARMING_WINDOWS = PropertyKeys.EXPLOSION_ARMING_WINDOWS.key();
     public static final NamespacedKey DIRECTIONAL_DEPENDENT_MATERIALS = PropertyKeys.DIRECTIONAL_DEPENDENT_MATERIALS.key();
     public static final NamespacedKey ALLOW_INTERNAL_COLLISION_EXPLOSION = PropertyKeys.ALLOW_INTERNAL_EXPLOSION.key();
 

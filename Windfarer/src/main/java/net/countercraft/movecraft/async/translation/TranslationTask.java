@@ -23,7 +23,6 @@ import org.bukkit.World.Environment;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Chest;
-import org.bukkit.block.data.BlockData;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.*;
 import org.bukkit.inventory.Inventory;
@@ -40,7 +39,6 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ThreadLocalRandom;
 import java.util.logging.Logger;
 
 import static net.countercraft.movecraft.util.MathUtils.withinWorldBorder;
@@ -348,6 +346,10 @@ public class TranslationTask extends FuelAwareAsyncTask {
         return craft.getCraftProperties().get(PropertyKeys.COLLISION_EXPLOSION) <= 0F;
     }
 
+    protected boolean isCollisionExplosionReady() {
+        return System.currentTimeMillis() - craft.getOrigPilotTime() > craft.getCraftProperties().get(PropertyKeys.EXPLOSION_ARMING_TIME);
+    }
+
     /**
      * Handles the blocks the craft collided with. Default: collision explosions.
      *
@@ -355,7 +357,7 @@ public class TranslationTask extends FuelAwareAsyncTask {
      */
     protected void processCollisions(@NotNull MutableHitBox collisionBox) {
         if (!((craft.getCraftProperties().get(PropertyKeys.COLLISION_EXPLOSION) > 0F)
-                && System.currentTimeMillis() - craft.getOrigPilotTime() > craft.getCraftProperties().get(PropertyKeys.EXPLOSION_ARMING_TIME))) {
+                && isCollisionExplosionReady())) {
             return;
         }
         // TODO: Rework! Collect all explosion positions first, ignore the ones within the craft if we are not allowed to explode internally. Then calculate the center if focused is to be used
