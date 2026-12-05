@@ -435,8 +435,8 @@ public class PropertyKeys {
                                 }
                                 return result;
                             }
-                    )
-            ).immutable();
+                    ).immutable()
+            );
     public static final PropertyKey<Boolean> ALLOW_INTERNAL_EXPLOSION =
             register(PropertyKeyTypes.boolPropertyKey(
                     key("movement/collision/explosion/allow_internal"), t -> false
