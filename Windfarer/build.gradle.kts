@@ -19,8 +19,6 @@ dependencies {
 }
 
 val platformProjects = listOf(
-    ":windfarer-v1_21_8",
-    ":windfarer-v1_21_10",
     ":windfarer-v1_21_11",
     ":windfarer-v26_1_2",
     ":windfarer-v26_2",
@@ -91,7 +89,7 @@ hangarPublish {
         platforms {
             register(io.papermc.hangarpublishplugin.model.Platforms.PAPER) {
                 jar.set(tasks.shadowJar.flatMap { it.archiveFile })
-                platformVersions.set(listOf("1.21.8", "1.21.10", "1.21.11", "26.1.2", "26.2", "26.3"))
+                platformVersions.set(listOf("1.21.11", "26.1.2", "26.2", "26.3"))
             }
         }
     }
