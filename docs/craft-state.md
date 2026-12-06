@@ -53,7 +53,7 @@ Defined as constants in `CraftState`. Read "holds" as "what others have to take 
 | `FUEL_BURN` | `FuelBurnTask` | `READ_CRAFT_SHAPE` | `MODIFY_CRAFT_SHAPE`, `MOVEMENT_CALCULATION`, `MOVEMENT_PROCESSING` |
 | `MOVEMENT_CALCULATION` | Translation-/RotationTask (via `AsyncManager`) | `MOVEMENT_CALCULATION`, `READ_CRAFT_SHAPE` | `MOVEMENT_CALCULATION`, `MOVEMENT_PROCESSING`, `MODIFY_CRAFT_SHAPE`, `SUBCRAFT` |
 | `MOVEMENT_EXECUTION` | Result of a movement is applied | `MOVEMENT_CALCULATION`, `MOVEMENT_PROCESSING`, `MODIFY_CRAFT_SHAPE` | all flags |
-| `CRAFT_SHAPE_MODIFICATION` | Sinking (disintegration, bottom layer) | `MODIFY_CRAFT_SHAPE` | `READ_CRAFT_SHAPE`, `MOVEMENT_CALCULATION`, `MOVEMENT_PROCESSING`, `SUBCRAFT` |
+| `CRAFT_SHAPE_MODIFICATION` | Currently unused: sinking changes the shape inside its [translation task](translation-tasks.md) | `MODIFY_CRAFT_SHAPE` | `READ_CRAFT_SHAPE`, `MOVEMENT_CALCULATION`, `MOVEMENT_PROCESSING`, `SUBCRAFT` |
 | `PISTON_MODIFICATION` | Merging piston extensions | `MODIFY_CRAFT_SHAPE` | `MOVEMENT_CALCULATION`, `MOVEMENT_PROCESSING` |
 | `SUBCRAFT_DETECTION` | Parent while a subcraft is detected | `READ_CRAFT_SHAPE`, `SUBCRAFT` | `MOVEMENT_CALCULATION`, `MOVEMENT_PROCESSING`, `MODIFY_CRAFT_SHAPE` |
 | `SUBCRAFT_MOVEMENT_PARENT` | Parent during the whole lifetime of a short lived subcraft | `SUBCRAFT` | `MOVEMENT_CALCULATION`, `MOVEMENT_PROCESSING`, `MODIFY_CRAFT_SHAPE`, `SUBCRAFT` |

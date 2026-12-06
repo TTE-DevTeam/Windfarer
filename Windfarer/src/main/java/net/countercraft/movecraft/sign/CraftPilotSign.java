@@ -17,6 +17,7 @@ import net.countercraft.movecraft.localisation.I18nSupport;
 import net.countercraft.movecraft.processing.functions.Result;
 import net.countercraft.movecraft.util.Pair;
 import org.bukkit.Bukkit;
+import java.util.concurrent.TimeUnit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.block.BlockFace;
@@ -158,14 +159,8 @@ public class CraftPilotSign extends AbstractCraftPilotSign {
                             craft.setLastCruiseUpdate(System.currentTimeMillis());
                             craft.setCruising(true);
 
-                            // Stop craft cruising and sink it in 15 seconds
-                            new BukkitRunnable() {
-                                @Override
-                                public void run() {
-                                    craft.setCruising(false, CraftStopCruiseEvent.Reason.CRAFT_SUNK);
-                                    CraftManager.getInstance().sink(craft, CraftSinkEvent.SIMPLE_SINK_REASONS.CRUISE_LIFETIME);
-                                }
-                            }.runTaskLater(Movecraft.getInstance(), (craftType.get(PropertyKeys.CRUISE_ON_PILOT_LIFETIME)));
+                            // The craft sinks once it travelled its maximum distance, which is checked by its
+                            // translation (see CruiseOnPilotTranslationTask), so it never sinks in the middle of a movement
                         }
                         else {
                             // Release old craft if it exists
