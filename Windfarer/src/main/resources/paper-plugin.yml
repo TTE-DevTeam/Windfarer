@@ -1,6 +1,6 @@
 name: Windfarer
 version: ${projectVersion}
-api-version: '1.21.8'
+api-version: '1.21.11'
 description: Previous movecraft fork, now split from mainstream! Basically movecraft with QoL, reworks and additional features!
 authors:
   - DerToaster
