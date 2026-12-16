@@ -212,13 +212,14 @@ public class TranslationTask extends FuelAwareAsyncTask {
             // TODO: Fire CraftObstructedEvent and listen to the result of that
 
             if (blockObstructed) {
+                collisionBox.add(newLocation);
                 if (failsOnObstruction()) {
                     fail(String.format(I18nSupport.getInternationalisedString(
                                     "Translation - Failed Craft is obstructed") + " @ %d,%d,%d,%s",
                             newLocation.getX(), newLocation.getY(), newLocation.getZ(), testMaterial));
+                    Bukkit.getServer().getPluginManager().callEvent(new CraftCollisionEvent(craft, collisionBox, world));
                     return;
                 }
-                collisionBox.add(newLocation);
             } else if (!ignoreBlock)
                 newHitBox.add(newLocation);
         }
