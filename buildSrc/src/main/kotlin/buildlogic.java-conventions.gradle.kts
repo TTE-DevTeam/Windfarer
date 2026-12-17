@@ -11,7 +11,7 @@ repositories {
 
 group = "net.countercraft"
 
-version = "9.0.0-TTE"
+version = "9.1.0-TTE"
 
 tasks.withType<JavaCompile>() {
     options.encoding = "UTF-8"
