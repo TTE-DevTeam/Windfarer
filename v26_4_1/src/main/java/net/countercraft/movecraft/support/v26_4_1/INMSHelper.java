@@ -1,4 +1,4 @@
-package net.countercraft.movecraft.support.v26_4;
+package net.countercraft.movecraft.support.v26_4_1;
 
 import net.countercraft.movecraft.NMSHelper;
 import net.countercraft.movecraft.config.Settings;
